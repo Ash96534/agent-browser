@@ -13,6 +13,7 @@ public class ExtractionPriceTests
           <div class="product" data-context="product-card">
             <span class="price" data-price="19.99">$19.99</span>
             <span itemprop="price" content="24.50">$24.50</span>
+            <span class="price-big">$1,234.50</span>
           </div>
         </body>
         </html>
@@ -29,5 +30,7 @@ public class ExtractionPriceTests
 
         Assert.Contains(prices, price => price.Value == 19.99m && price.Context == "product-card");
         Assert.Contains(prices, price => price.Value == 24.50m);
+        // Thousands separators must not truncate the amount to 1.23.
+        Assert.Contains(prices, price => price.Value == 1234.50m && price.Context == "product-card");
     }
 }

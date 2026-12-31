@@ -24,6 +24,7 @@ public class ExtractionContentTests
             <input name="password" type="password" aria-label="Password">
             <select name="country"><option value="us">US</option></select>
             <textarea name="message" placeholder="Message"></textarea>
+          <input name="nickname" placeholder="Nickname">
           </form>
           <a href="https://example.com" title="Example" rel="noopener" target="_blank">Example Link</a>
           <a href="">Empty Link</a>
@@ -67,6 +68,8 @@ public class ExtractionContentTests
         Assert.Contains(form.Fields, field => field.Name == "password" && field.Label == "Password");
         Assert.Contains(form.Fields, field => field.Name == "country" && field.Type == "select");
         Assert.Contains(form.Fields, field => field.Name == "message" && field.Type == "textarea");
+        // <input> without a type attribute defaults to "text".
+        Assert.Contains(form.Fields, field => field.Name == "nickname" && field.Type == "text");
     }
 
     [Fact]

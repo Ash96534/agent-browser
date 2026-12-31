@@ -31,6 +31,8 @@
 - `/capabilities` reports the real persistence state instead of always `true`.
 - `click-safe` uses whole-word matching for purchase labels ("Reorder" is allowed; "Pay now" and "Place order" are blocked).
 - `dotnet run` listens on the documented port 5000 again (launch profile previously forced 5031).
+- Price extraction parses thousands separators correctly (`$1,234.50` was returned as `1.23`).
+- Form extraction reports `type: "text"` for `<input>` elements without a type attribute.
 
 ### Supported
 

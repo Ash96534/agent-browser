@@ -43,8 +43,22 @@ internal static class ExtractionScripts
           /€/.test(text) ? ['EUR', '€'] :
           /£/.test(text) ? ['GBP', '£'] : [null, null];
       const parseValue = text => {
-        const match = String(text ?? '').match(/\d+(?:[.,]\d{1,2})?/);
-        return match ? Number(match[0].replace(',', '.')) : null;
+        const match = String(text ?? '').match(/\d[\d.,]*\d|\d/);
+        if (!match) return null;
+        const raw = match[0];
+        const lastComma = raw.lastIndexOf(',');
+        const lastDot = raw.lastIndexOf('.');
+        let normalized = raw;
+        if (lastComma >= 0 && lastDot >= 0) {
+          // Whichever separator comes last is the decimal one.
+          normalized = lastComma > lastDot ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(/,/g, '');
+        } else if (lastComma >= 0) {
+          normalized = /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
+        } else if (lastDot >= 0) {
+          normalized = /^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, '') : raw;
+        }
+        const value = Number(normalized);
+        return Number.isFinite(value) ? value : null;
       };
       const items = [];
       for (const el of document.querySelectorAll('[data-price], [itemprop="price"]')) {
@@ -96,7 +110,8 @@ internal static class ExtractionScripts
         const labels = [...(field.labels ?? [])].map(label => label.textContent.trim()).filter(Boolean);
         return {
           name: field.getAttribute('name') || null,
-          type: (field.getAttribute('type') || field.tagName).toLowerCase(),
+          // An <input> without a type attribute behaves as type="text".
+          type: (field.getAttribute('type') || (field.tagName === 'INPUT' ? 'text' : field.tagName)).toLowerCase(),
           value: field.value ?? null,
           placeholder: field.getAttribute('placeholder') || null,
           required: field.required === true,
