@@ -1,26 +1,76 @@
 # AgentBrowser
 
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
-![PuppeteerSharp 19.0.0](https://img.shields.io/badge/PuppeteerSharp-19.0.0-2671A9?logo=googlechrome)
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
-![Status: MVP](https://img.shields.io/badge/status-MVP-blue)
-
-> A local browser-control service for AI agents, backed by Chromium.
-
-AgentBrowser gives autonomous AI agents fine-grained, programmatic control over a single Chromium page through a REST API, a WebSocket event stream, and an MCP stdio server. It is intentionally **single-tab**: one session has one active page. The goal is not to replace a human browser, but to give agents reliable, observable, and scriptable control over Chromium for navigation, extraction, DOM interaction, screenshots, and page-health monitoring.
-
-## Badges
-
 [![build](https://github.com/Ash96534/agent-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/Ash96534/agent-browser/actions/workflows/ci.yml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![PuppeteerSharp](https://img.shields.io/badge/PuppeteerSharp-19.0.0-2671A9?logo=googlechrome)](https://github.com/hardkoded/puppeteer-sharp)
+[![PuppeteerSharp 19.0.0](https://img.shields.io/badge/PuppeteerSharp-19.0.0-2671A9?logo=googlechrome)](https://github.com/hardkoded/puppeteer-sharp)
 [![MCP SDK](https://img.shields.io/badge/ModelContextProtocol-2.3.1-blue)](https://github.com/modelcontextprotocol/csharp-sdk)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**Give your AI agent a real browser — self-hosted, observable, and safe.**
+
+AgentBrowser is a local Chromium control service for autonomous agents. One controller is exposed three ways — a REST API, a WebSocket event stream, and an MCP stdio server — so your agent can navigate, type and click with visibility waits, read text/markdown/HTML (with slicing), extract prices/links/forms/images/metadata, capture screenshots, and watch console output, page errors and network requests.
+
+No cloud and no Node toolchain: one .NET 10 service, Chromium downloaded on first use, and a safety policy that blocks dangerous schemes, unknown hosts and private networks when you ask it to.
+
+![AgentBrowser demo — navigate, type, click, extract prices](docs/demo/demo.gif)
+
+*Recorded by [`docs/demo/record-demo.ps1`](docs/demo/record-demo.ps1) against the real API and real Chromium.*
+
+## Why AgentBrowser?
+
+- **One browser, three surfaces.** REST + WebSocket + MCP share the same controller, so the behavior and result shapes match whichever your agent framework speaks.
+- **Built for agent loops.** Visible-wait click/type, content slicing (`maxChars`/`offset`, `totalChars`, `truncated`), structured extraction, session health/restart, and an idle-session reaper so abandoned sessions don't leak Chromium.
+- **Observability.** Console logs, page errors, a per-session network log (URL, method, resource type, status, error, blocked), and optional resource-type blocking to speed up loads.
+- **Guardrails.** Navigation policy (scheme blocklist, host allowlist, private-network blocking), whole-word purchase-label detection with confirm-gated `click-safe`, optional API key, CORS off by default, request size limits.
+- **Verified, not just claimed.** Unit + integration + real-API/real-Chromium E2E + live MCP stdio tests, CI on every `master` push, smoke-tested on Windows, Linux (WSL 2) and Docker.
+
+### How it compares
+
+| | AgentBrowser | Typical browser MCP server |
+|---|---|---|
+| Surfaces | REST API + WebSocket + MCP | MCP only |
+| Deployment | one .NET service; Docker, systemd, PowerShell publish | Node or Python runtime |
+| Safety policy | scheme/host/private-network rules, confirm-gated click | varies / none |
+| Extraction | prices, links, forms, images, metadata, invoice JSON-LD | usually page text only |
+| Network visibility | per-session request log + resource blocking | usually unavailable |
+| Session ops | health, restart, idle reaper | usually one long-lived browser |
+
+Feature sets change — compare before choosing. Not here yet: multi-tab, request/response modification, WebSocket push of network events.
+
+## Install in 60 seconds
+
+**Docker**
+
+```bash
+docker build -f packaging/Dockerfile -t agentbrowser .
+docker run -d --name agentbrowser -p 8080:8080 agentbrowser
+curl -s http://localhost:8080/health
+```
+
+**.NET** (requires the .NET 10 SDK; Chromium downloads on first use)
+
+```bash
+git clone https://github.com/Ash96534/agent-browser.git
+cd agent-browser && dotnet run --project src/AgentBrowser.Api   # http://localhost:5000
+```
+
+**MCP client** (Claude Desktop, Claude Code, OpenCode — see [MCP client configuration](#mcp-client-configuration))
+
+```json
+{"mcpServers":{"agentbrowser":{"command":"dotnet","args":["run","--project","C:/path/to/agent-browser/src/AgentBrowser.MCP"]}}}
+```
+
+Then ask your agent: *"Create a browser session, open https://example.com and read the page."*
+
+⭐ **If AgentBrowser saves you a build, a star helps others find it.**
 
 ## Table of contents
 
+- [Why AgentBrowser?](#why-agentbrowser)
+- [Install in 60 seconds](#install-in-60-seconds)
 - [Features](#features)
 - [Requirements](#requirements)
-- [Quick start](#quick-start)
+- [Quick start (60 seconds)](#quick-start-60-seconds)
 - [Configuration](#configuration)
 - [HTTP API](#http-api)
   - [Session management](#session-management)

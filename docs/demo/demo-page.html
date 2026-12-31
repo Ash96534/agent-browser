@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lumen Store — Quick search</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f5f7fb; color: #162033; }
+  header { background: #0e1729; color: #fff; padding: 22px 34px; display: flex; align-items: center; gap: 14px; }
+  .mark { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg,#4f8cff,#8b5cf6); }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  main { max-width: 760px; margin: 34px auto; padding: 0 24px; }
+  .search { display: flex; gap: 10px; }
+  input { flex: 1; font-size: 20px; padding: 14px 16px; border-radius: 10px; border: 1px solid #c8d2e6; outline: none; }
+  input:focus { border-color: #4f8cff; box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  button { font-size: 20px; padding: 14px 24px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+  button:active { transform: translateY(1px); }
+  #status { margin: 20px 0 6px; color: #66728a; font-size: 15px; }
+  .card { display: flex; justify-content: space-between; align-items: center; gap: 20px; background: #fff; border: 1px solid #e2e8f2; border-radius: 14px; padding: 18px 20px; margin-top: 12px; box-shadow: 0 6px 18px rgba(22,32,51,.05); }
+  .name { font-size: 19px; font-weight: 650; }
+  .meta { color: #7a869c; font-size: 14px; margin-top: 3px; }
+  .price { font-size: 20px; font-weight: 700; color: #0f766e; white-space: nowrap; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header><div class="mark"></div><h1>Lumen Store</h1></header>
+<main>
+  <div class="search">
+    <input id="q" name="q" placeholder="Search products…" aria-label="Search products">
+    <button id="search" type="button">Search</button>
+  </div>
+  <div id="results"><p id="status">Type a query and press Search.</p></div>
+</main>
+<script>
+  const products = [
+    { name: 'Aurora Mechanical Keyboard', meta: 'Hot-swap · RGB · 75%', price: 129.00 },
+    { name: 'Lumen Desk Lamp', meta: 'Warm LED · USB-C', price: 42.50 },
+    { name: 'Nimbus Wireless Mouse', meta: 'Silent clicks · 90 g', price: 24.99 },
+    { name: 'Mechanical Pencil Kit', meta: '0.5 mm · 3 leads', price: 9.90 }
+  ];
+  const results = document.getElementById('results');
+  document.getElementById('search').addEventListener('click', () => {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const matches = products.filter(p => p.name.toLowerCase().includes(q));
+    results.innerHTML = '<p id="status">' + matches.length + ' result(s) for "' + q + '"</p>' + matches.map(p =>
+      '<div class="card"><div><div class="name">' + p.name + '</div><div class="meta">' + p.meta + '</div></div>' +
+      '<div class="price">$' + p.price.toFixed(2) + '</div></div>').join('');
+  });
+</script>
+</body>
+</html>
