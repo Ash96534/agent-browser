@@ -14,7 +14,7 @@ First public release of AgentBrowser: a local Chromium control service for auton
 - **Session ops** — health, restart preserving URL, and an idle-session reaper (`AGENTBROWSER_IDLE_TIMEOUT_SECONDS`).
 - **Guardrails** — scheme/host/private-network navigation policy, optional API key, CORS off by default, request size limits, optional SQLite audit log.
 - **MCP tools** — session lifecycle, navigation, content (`browse_get_content`), waiting (`browse_wait_for`), network (`browse_get_network`), extraction, screenshots by selector, telemetry and restart.
-- **Packaging** — multi-stage Dockerfile, systemd unit, `publish.ps1`; Smoke-tested on Windows, Linux (WSL 2) and Docker.
+- **Packaging** — multi-stage Dockerfile, systemd unit, `publish.ps1`; smoke-tested on Windows, Linux (WSL 2) and Docker. Published image: `ghcr.io/ash96534/agentbrowser:latest`.
 
 ## Verified
 
@@ -35,6 +35,8 @@ cd agent-browser && dotnet run --project src/AgentBrowser.Api   # http://localho
 ```
 
 ```bash
+docker run -d --name agentbrowser -p 8080:8080 ghcr.io/ash96534/agentbrowser:latest
+# or from source:
 docker build -f packaging/Dockerfile -t agentbrowser .
 docker run -d --name agentbrowser -p 8080:8080 agentbrowser
 ```

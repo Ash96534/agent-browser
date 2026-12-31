@@ -85,8 +85,7 @@ If you self-host agent tooling, AgentBrowser gives your agents a Chromium browse
 - resource blocking per session (e.g. images/fonts) and an idle-session reaper
 
 ```bash
-docker build -f packaging/Dockerfile -t agentbrowser .
-docker run -d --name agentbrowser -p 8080:8080 agentbrowser
+docker run -d --name agentbrowser -p 8080:8080 ghcr.io/ash96534/agentbrowser:latest
 ```
 
 Note: inside a container create sessions with `"args":["--no-sandbox"]`. First session downloads Chromium (~60s).

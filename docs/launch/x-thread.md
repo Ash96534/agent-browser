@@ -32,8 +32,7 @@ cd agent-browser && dotnet run --project src/AgentBrowser.Api
 or Docker:
 
 ```bash
-docker build -f packaging/Dockerfile -t agentbrowser .
-docker run -d -p 8080:8080 agentbrowser
+docker run -d -p 8080:8080 ghcr.io/ash96534/agentbrowser:latest
 ```
 
 5/ MCP client config (Claude Desktop / Claude Code / OpenCode):
