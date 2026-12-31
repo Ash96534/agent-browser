@@ -39,12 +39,15 @@ Feature sets change — compare before choosing. Not here yet: multi-tab, reques
 
 ## Install in 60 seconds
 
-**Docker**
+**Docker** (published image, or build it yourself)
 
 ```bash
+docker run -d --name agentbrowser -p 8080:8080 ghcr.io/ash96534/agentbrowser:latest
+curl -s http://localhost:8080/health
+
+# or from source:
 docker build -f packaging/Dockerfile -t agentbrowser .
 docker run -d --name agentbrowser -p 8080:8080 agentbrowser
-curl -s http://localhost:8080/health
 ```
 
 **.NET** (requires the .NET 10 SDK; Chromium downloads on first use)
