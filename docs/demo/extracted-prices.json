@@ -1,0 +1,16 @@
+﻿[
+    {
+        "value":  129,
+        "currency":  "USD",
+        "currencySymbol":  "$",
+        "context":  "page",
+        "selector":  ".price"
+    },
+    {
+        "value":  9.9,
+        "currency":  "USD",
+        "currencySymbol":  "$",
+        "context":  "page",
+        "selector":  ".price"
+    }
+]

@@ -50,9 +50,9 @@ finally {
 $magick = Get-Command magick -ErrorAction SilentlyContinue
 if ($magick) {
     $captions = @(
-        '1/3  browse_navigate — Lumen Store loaded',
-        '2/3  browse_type — "mechanical" typed into #q',
-        '3/3  browse_click + browse_extract_prices — 2 results, $129.00 and $9.90'
+        '1/3  browse_navigate - Lumen Store loaded',
+        '2/3  browse_type - "mechanical" typed into #q',
+        '3/3  browse_click + browse_extract_prices - 2 results, $129.00 and $9.90'
     )
     $font = 'C:/Windows/Fonts/segoeuib.ttf'
     if (-not (Test-Path $font)) { $font = 'C:/Windows/Fonts/arial.ttf' }
