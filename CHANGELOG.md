@@ -20,6 +20,18 @@
 - Screenshot maximum-byte enforcement and image metadata in the response.
 - Browser smoke tests using local `data:` URLs.
 
+### Fixed
+
+- `POST /session` and MCP `browse_create_session` now flow their cancellation token to Chromium launch.
+- Session restart reuses the original `headless`/`args` launch settings and re-applies the private-network navigation policy.
+- The session's reported `userAgent` now matches the user agent actually set on the page.
+- Private-network blocking now catches trailing-dot hostnames (`localhost.`) and IPv4-mapped IPv6 (`::ffff:127.0.0.1`); `data:` respects `AGENTBROWSER_BLOCKED_SCHEMES` when explicitly listed.
+- `sameOrigin` link filtering compares scheme, host and port.
+- WebSocket event sends are serialized per connection, so concurrent browser events are not lost or rejected; a replaced connection no longer removes its successor.
+- `/capabilities` reports the real persistence state instead of always `true`.
+- `click-safe` uses whole-word matching for purchase labels ("Reorder" is allowed; "Pay now" and "Place order" are blocked).
+- `dotnet run` listens on the documented port 5000 again (launch profile previously forced 5031).
+
 ### Supported
 
 - Windows, .NET 10, PuppeteerSharp 19.0.0.

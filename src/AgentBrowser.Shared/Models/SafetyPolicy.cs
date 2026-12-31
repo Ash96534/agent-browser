@@ -17,12 +17,8 @@ public static class SafetyPolicy
     {
         ArgumentNullException.ThrowIfNull(uri);
 
-        if (uri.Scheme.Equals("data", StringComparison.OrdinalIgnoreCase))
-        {
-            reason = string.Empty;
-            return true;
-        }
-
+        // No scheme is special-cased: data: is allowed by default because it is not in
+        // DefaultBlockedSchemes, but listing it in AGENTBROWSER_BLOCKED_SCHEMES does block it.
         blockedSchemes ??= GetList("AGENTBROWSER_BLOCKED_SCHEMES", DefaultBlockedSchemes);
         if (blockedSchemes.Any(scheme => scheme.Equals(uri.Scheme, StringComparison.OrdinalIgnoreCase)))
         {
@@ -84,6 +80,8 @@ public static class SafetyPolicy
 
     private static bool IsPrivateHost(string host)
     {
+        // "localhost." is the same host as "localhost" (the trailing root-label dot is optional).
+        host = host.TrimEnd('.');
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
             host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
             host.Equals("0.0.0.0", StringComparison.OrdinalIgnoreCase))
@@ -91,9 +89,20 @@ public static class SafetyPolicy
             return true;
         }
 
+        if (host.Length > 1 && host[0] == '[' && host[^1] == ']')
+        {
+            host = host[1..^1];
+        }
+
         if (!System.Net.IPAddress.TryParse(host, out var address))
         {
             return false;
+        }
+
+        // ::ffff:127.0.0.1 reaches the same IPv4 address as 127.0.0.1.
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
         }
 
         if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)

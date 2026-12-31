@@ -16,9 +16,9 @@ public class SessionService : ISessionService
         _logger = logger;
     }
 
-    public async Task<SessionResponse> CreateSessionAsync(AgentBrowser.Shared.Models.SessionOptions options)
+    public async Task<SessionResponse> CreateSessionAsync(AgentBrowser.Shared.Models.SessionOptions options, CancellationToken cancellationToken = default)
     {
-        var session = await _browserManager.CreateSessionAsync(options);
+        var session = await _browserManager.CreateSessionAsync(options, cancellationToken);
         return new SessionResponse
         {
             Id = session.Id,

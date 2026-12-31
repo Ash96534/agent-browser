@@ -1,3 +1,4 @@
+using AgentBrowser.Api.Persistence;
 using AgentBrowser.Browser.Browser;
 using AgentBrowser.Shared.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -11,13 +12,15 @@ namespace AgentBrowser.Api.Controllers;
 public sealed class MetaController : ControllerBase
 {
     private readonly IBrowserManager _browserManager;
+    private readonly OperationStore _operationStore;
 
     /// <summary>
     /// Creates a metadata controller.
     /// </summary>
-    public MetaController(IBrowserManager browserManager)
+    public MetaController(IBrowserManager browserManager, OperationStore operationStore)
     {
         _browserManager = browserManager;
+        _operationStore = operationStore;
     }
 
     /// <summary>
@@ -53,7 +56,7 @@ public sealed class MetaController : ControllerBase
                 multiTab = false,
                 networkInterception = false,
                 domMutationEvents = false,
-                persistence = true,
+                persistence = _operationStore.Enabled,
                 streaming = true,
                 apiKeyAuthentication = Environment.GetEnvironmentVariable("AGENTBROWSER_API_KEY") is { Length: > 0 },
                 requestSizeLimit = true,

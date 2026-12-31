@@ -49,6 +49,8 @@ public class MetaApiTests
         using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
         Assert.False(root.GetProperty("features").GetProperty("multiTab").GetBoolean());
+        // Persistence is opt-in via AGENTBROWSER_PERSISTENCE, so the manifest reports the real state.
+        Assert.False(root.GetProperty("features").GetProperty("persistence").GetBoolean());
         Assert.Equal("1.0.0", root.GetProperty("apiVersion").GetString());
         Assert.Contains(root.GetProperty("endpoints").EnumerateArray(), item => item.GetString() == "GET /capabilities");
     }

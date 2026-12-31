@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AgentBrowser.Shared.Exceptions;
 using AgentBrowser.Shared.Models;
 using AgentBrowser.Shared.Models.Requests;
@@ -20,11 +21,20 @@ public sealed class BrowserManager : IBrowserManager
 {
     private static readonly DateTimeOffset ProcessStartedAt = DateTimeOffset.UtcNow;
 
+    private const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+
+    private static readonly Regex DangerousActionPattern = new(
+        @"\b(pay|purchase|checkout|buy|order|place\s+order|wire|transfer|paypal|credit)\b",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private sealed class SessionHandle : IAsyncDisposable
     {
         public required Session Session { get; init; }
         public required IBrowser Browser { get; init; }
         public required IPage Page { get; init; }
+        // Launch configuration the session was created with, reused when the session is restarted.
+        public required bool Headless { get; init; }
+        public required string[] Args { get; init; }
         public SemaphoreSlim Gate { get; } = new(1, 1);
         public List<ConsoleLogEntry> ConsoleLogs { get; } = new();
         public List<PageErrorEntry> PageErrors { get; } = new();
@@ -67,10 +77,11 @@ public sealed class BrowserManager : IBrowserManager
         IBrowser? browser = null;
         try
         {
+            var launchArgs = options.Args?.ToArray() ?? Array.Empty<string>();
             browser = await _engine.LaunchAsync(new LaunchOptions
             {
                 Headless = options.Headless,
-                Args = options.Args?.ToArray() ?? Array.Empty<string>()
+                Args = launchArgs
             }, cancellationToken).ConfigureAwait(false);
 
             var page = await browser.NewPageAsync().ConfigureAwait(false);
@@ -84,10 +95,9 @@ public sealed class BrowserManager : IBrowserManager
                 HasTouch = viewport.HasTouch
             }).ConfigureAwait(false);
 
-            if (!string.IsNullOrWhiteSpace(options.UserAgent))
-            {
-                await page.SetUserAgentAsync(options.UserAgent).ConfigureAwait(false);
-            }
+            // Always set the UA the session reports, so the reported value matches the browser.
+            var userAgent = string.IsNullOrWhiteSpace(options.UserAgent) ? DefaultUserAgent : options.UserAgent;
+            await page.SetUserAgentAsync(userAgent).ConfigureAwait(false);
 
             var now = DateTime.UtcNow;
             var sessionId = Guid.NewGuid().ToString("N");
@@ -98,8 +108,7 @@ public sealed class BrowserManager : IBrowserManager
                 LastAccessedAt = now,
                 Status = SessionStatus.Active,
                 Viewport = viewport,
-                UserAgent = options.UserAgent ??
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                UserAgent = userAgent,
                 Tabs =
                 [
                     new Tab
@@ -115,7 +124,9 @@ public sealed class BrowserManager : IBrowserManager
             {
                 Session = session,
                 Browser = browser,
-                Page = page
+                Page = page,
+                Headless = options.Headless,
+                Args = launchArgs
             };
             SubscribeToPageEvents(handle, page, sessionId);
 
@@ -216,10 +227,11 @@ public sealed class BrowserManager : IBrowserManager
         IPage? newPage = null;
         try
         {
+            // Relaunch with the same configuration the session was created with.
             newBrowser = await _engine.LaunchAsync(new LaunchOptions
             {
-                Headless = true,
-                Args = Array.Empty<string>()
+                Headless = oldHandle.Headless,
+                Args = oldHandle.Args.ToArray()
             }, cancellationToken).ConfigureAwait(false);
 
             newPage = await newBrowser.NewPageAsync().ConfigureAwait(false);
@@ -240,7 +252,7 @@ public sealed class BrowserManager : IBrowserManager
 
             if (!string.IsNullOrWhiteSpace(url) &&
                 Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-                SafetyPolicy.IsAllowedNavigation(uri, out _, blockPrivateNetworks: false))
+                SafetyPolicy.IsAllowedNavigation(uri, out _, blockPrivateNetworks: IsPrivateNetworkBlockingEnabled()))
             {
                 try
                 {
@@ -268,7 +280,9 @@ public sealed class BrowserManager : IBrowserManager
             {
                 Session = session,
                 Browser = newBrowser,
-                Page = newPage
+                Page = newPage,
+                Headless = oldHandle.Headless,
+                Args = oldHandle.Args
             };
 
             replacement.ConsoleLogs.AddRange(oldHandle.ConsoleLogs);
@@ -427,8 +441,9 @@ public sealed class BrowserManager : IBrowserManager
             var text = await element.EvaluateFunctionAsync<string>(
                 "el => String(el.textContent || el.placeholder || el.getAttribute('aria-label') || '').toLowerCase()")
                 .ConfigureAwait(false);
-            var dangerous = new[] { "pay", "purchase", "checkout", "buy", "order", "place order", "wire", "transfer", "paypal", "credit" };
-            if (dangerous.Any(word => text?.Contains(word, StringComparison.OrdinalIgnoreCase) == true))
+            // Whole-word matching: blocks "Order now" / "Pay now" but not unrelated labels like
+            // "Reorder" or "Border colour".
+            if (!string.IsNullOrEmpty(text) && DangerousActionPattern.IsMatch(text))
             {
                 throw new ArgumentException(
                     "Element appears to be a purchase or payment action and cannot be clicked by ClickSafeAsync.",
@@ -506,12 +521,8 @@ public sealed class BrowserManager : IBrowserManager
                 new ArgumentException("Invalid URL.", nameof(request)));
         }
 
-        var blockPrivateNetworks = bool.TryParse(
-            Environment.GetEnvironmentVariable("AGENTBROWSER_BLOCK_PRIVATE_NETWORKS"),
-            out var parsedBlock) && parsedBlock;
-
         if (!SafetyPolicy.IsAllowedNavigation(uri, out var safetyReason,
-            blockPrivateNetworks: blockPrivateNetworks))
+            blockPrivateNetworks: IsPrivateNetworkBlockingEnabled()))
         {
             throw new AgentBrowserNavigationException(
                 safetyReason,
@@ -1101,6 +1112,9 @@ public sealed class BrowserManager : IBrowserManager
         WaitUntil.NetworkIdle2 => WaitUntilNavigation.Networkidle2,
         _ => WaitUntilNavigation.Load
     };
+
+    private static bool IsPrivateNetworkBlockingEnabled() =>
+        bool.TryParse(Environment.GetEnvironmentVariable("AGENTBROWSER_BLOCK_PRIVATE_NETWORKS"), out var parsed) && parsed;
 
     private async Task CloseQuietlyAsync(IBrowser? browser)
     {

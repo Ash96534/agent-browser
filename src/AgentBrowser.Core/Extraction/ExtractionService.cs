@@ -130,7 +130,9 @@ public class ExtractionService
                         return false;
                     }
 
-                    return target.Host.Equals(originUri.Host, StringComparison.OrdinalIgnoreCase);
+                    // Same origin means same scheme, host and port (Http/Https defaults normalized).
+                    return Uri.Compare(originUri, target, UriComponents.SchemeAndServer, UriFormat.Unescaped,
+                        StringComparison.OrdinalIgnoreCase) == 0;
                 }).ToList();
             }
         }

@@ -19,9 +19,9 @@ public class BrowserToolsTests
     {
         var session = new Mock<ISessionService>();
         SessionOptions? captured = null;
-        session.Setup(s => s.CreateSessionAsync(It.IsAny<SessionOptions>()))
+        session.Setup(s => s.CreateSessionAsync(It.IsAny<SessionOptions>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionResponse { Id = "session-1", CreatedAt = DateTime.UtcNow })
-            .Callback<SessionOptions>(options => captured = options);
+            .Callback<SessionOptions, CancellationToken>((options, _) => captured = options);
 
         using var provider = BuildProvider(services => services.AddSingleton(session.Object));
         var result = await BrowserTools.CreateSession(provider, headless: false);

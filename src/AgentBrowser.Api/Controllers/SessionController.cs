@@ -28,7 +28,7 @@ public sealed class SessionController : ControllerBase
     [HttpPost]
     public async Task<ActionResult> CreateSession([FromBody] AgentBrowserSessionOptions options, CancellationToken cancellationToken)
     {
-        var session = await _sessionService.CreateSessionAsync(options);
+        var session = await _sessionService.CreateSessionAsync(options, cancellationToken);
         return Ok(session);
     }
 

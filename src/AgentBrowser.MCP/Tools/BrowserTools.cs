@@ -28,9 +28,8 @@ public static class BrowserTools
         bool headless = true,
         CancellationToken cancellationToken = default)
     {
-        _ = cancellationToken;
         var sessionService = services.GetRequiredService<ISessionService>();
-        return await sessionService.CreateSessionAsync(new SessionOptions { Headless = headless })
+        return await sessionService.CreateSessionAsync(new SessionOptions { Headless = headless }, cancellationToken)
             .ConfigureAwait(false);
     }
 
