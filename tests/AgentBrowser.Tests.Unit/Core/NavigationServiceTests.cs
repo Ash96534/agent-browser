@@ -51,4 +51,39 @@ public class NavigationServiceTests
 
         Assert.Equal("body text", response.Html);
     }
+
+    [Fact]
+    public async Task GetContentAsync_SlicesWithMaxCharsAndOffset()
+    {
+        var manager = new Mock<IBrowserManager>();
+        manager.Setup(m => m.GetContentAsync("session-1", ContentFormat.Text, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("abcdefghij");
+        var service = new NavigationService(manager.Object, NullLogger<NavigationService>.Instance);
+
+        var full = await service.GetContentAsync("session-1");
+        Assert.Equal("abcdefghij", full.Html);
+        Assert.Equal(10, full.TotalChars);
+        Assert.False(full.Truncated);
+
+        var middle = await service.GetContentAsync("session-1", ContentFormat.Text, maxChars: 4, offset: 2);
+        Assert.Equal("cdef", middle.Html);
+        Assert.Equal(10, middle.TotalChars);
+        Assert.True(middle.Truncated);
+
+        var tail = await service.GetContentAsync("session-1", ContentFormat.Text, maxChars: 4, offset: 8);
+        Assert.Equal("ij", tail.Html);
+        Assert.False(tail.Truncated);
+    }
+
+    [Fact]
+    public async Task GetContentAsync_RejectsNegativeSlicingArguments()
+    {
+        var manager = new Mock<IBrowserManager>();
+        manager.Setup(m => m.GetContentAsync("session-1", ContentFormat.Text, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("abcdefghij");
+        var service = new NavigationService(manager.Object, NullLogger<NavigationService>.Instance);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetContentAsync("session-1", ContentFormat.Text, maxChars: -1));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetContentAsync("session-1", ContentFormat.Text, offset: -1));
+    }
 }

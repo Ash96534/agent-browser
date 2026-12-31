@@ -22,6 +22,7 @@ public sealed class BrowserManager : IBrowserManager
     private static readonly DateTimeOffset ProcessStartedAt = DateTimeOffset.UtcNow;
 
     private const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+    private const int MaxNetworkEntries = 200;
 
     private static readonly Regex DangerousActionPattern = new(
         @"\b(pay|purchase|checkout|buy|order|place\s+order|wire|transfer|paypal|credit)\b",
@@ -35,9 +36,13 @@ public sealed class BrowserManager : IBrowserManager
         // Launch configuration the session was created with, reused when the session is restarted.
         public required bool Headless { get; init; }
         public required string[] Args { get; init; }
+        public required HashSet<string> BlockedResourceTypes { get; init; }
+        public bool InterceptRequests => BlockedResourceTypes.Count > 0;
         public SemaphoreSlim Gate { get; } = new(1, 1);
         public List<ConsoleLogEntry> ConsoleLogs { get; } = new();
         public List<PageErrorEntry> PageErrors { get; } = new();
+        public List<NetworkEntry> Network { get; } = new();
+        public Dictionary<string, NetworkEntry> NetworkByRequest { get; } = new();
         public byte[]? LastScreenshot { get; set; }
 
         public ValueTask DisposeAsync()
@@ -78,6 +83,7 @@ public sealed class BrowserManager : IBrowserManager
         try
         {
             var launchArgs = options.Args?.ToArray() ?? Array.Empty<string>();
+            var blockedResourceTypes = NormalizeBlockedResourceTypes(options.BlockedResourceTypes);
             browser = await _engine.LaunchAsync(new LaunchOptions
             {
                 Headless = options.Headless,
@@ -126,9 +132,14 @@ public sealed class BrowserManager : IBrowserManager
                 Browser = browser,
                 Page = page,
                 Headless = options.Headless,
-                Args = launchArgs
+                Args = launchArgs,
+                BlockedResourceTypes = blockedResourceTypes
             };
             SubscribeToPageEvents(handle, page, sessionId);
+            if (handle.InterceptRequests)
+            {
+                await page.SetRequestInterceptionAsync(true).ConfigureAwait(false);
+            }
 
             if (!_sessions.TryAdd(sessionId, handle))
             {
@@ -250,6 +261,26 @@ public sealed class BrowserManager : IBrowserManager
                 await newPage.SetUserAgentAsync(oldHandle.Session.UserAgent).ConfigureAwait(false);
             }
 
+            var session = oldHandle.Session;
+            var replacement = new SessionHandle
+            {
+                Session = session,
+                Browser = newBrowser,
+                Page = newPage,
+                Headless = oldHandle.Headless,
+                Args = oldHandle.Args,
+                BlockedResourceTypes = oldHandle.BlockedResourceTypes
+            };
+
+            replacement.ConsoleLogs.AddRange(oldHandle.ConsoleLogs);
+            replacement.PageErrors.AddRange(oldHandle.PageErrors);
+            SubscribeToPageEvents(replacement, newPage, sessionId);
+            if (replacement.InterceptRequests)
+            {
+                // Interception must be enabled before the restored page navigates.
+                await newPage.SetRequestInterceptionAsync(true).ConfigureAwait(false);
+            }
+
             if (!string.IsNullOrWhiteSpace(url) &&
                 Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                 SafetyPolicy.IsAllowedNavigation(uri, out _, blockPrivateNetworks: IsPrivateNetworkBlockingEnabled()))
@@ -268,26 +299,12 @@ public sealed class BrowserManager : IBrowserManager
                 }
             }
 
-            var session = oldHandle.Session;
             session.Status = SessionStatus.Active;
             session.LastAccessedAt = DateTime.UtcNow;
             if (session.Tabs.Count > 0)
             {
                 session.Tabs[0].Status = TabStatus.Loaded;
             }
-
-            var replacement = new SessionHandle
-            {
-                Session = session,
-                Browser = newBrowser,
-                Page = newPage,
-                Headless = oldHandle.Headless,
-                Args = oldHandle.Args
-            };
-
-            replacement.ConsoleLogs.AddRange(oldHandle.ConsoleLogs);
-            replacement.PageErrors.AddRange(oldHandle.PageErrors);
-            SubscribeToPageEvents(replacement, newPage, sessionId);
 
             if (!_sessions.TryAdd(sessionId, replacement))
             {
@@ -476,6 +493,16 @@ public sealed class BrowserManager : IBrowserManager
         lock (handle.PageErrors)
         {
             return Task.FromResult<IReadOnlyList<PageErrorEntry>>(handle.PageErrors.ToList());
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<NetworkEntry>> GetNetworkLogAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        var handle = GetHandle(sessionId);
+        lock (handle.Network)
+        {
+            return Task.FromResult<IReadOnlyList<NetworkEntry>>(handle.Network.ToList());
         }
     }
 
@@ -781,6 +808,10 @@ public sealed class BrowserManager : IBrowserManager
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrEmpty(selector);
+        if (options.WaitTimeoutMs < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "WaitTimeoutMs must be zero or positive.");
+        }
 
         var handle = GetHandle(sessionId);
         await handle.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -788,6 +819,11 @@ public sealed class BrowserManager : IBrowserManager
         {
             try
             {
+                if (options.WaitTimeoutMs > 0)
+                {
+                    await WaitForActionableAsync(handle.Page, selector, options.WaitTimeoutMs).ConfigureAwait(false);
+                }
+
                 await handle.Page.ClickAsync(selector, new PuppeteerSharp.Input.ClickOptions
                 {
                     Delay = options.Delay,
@@ -798,6 +834,10 @@ public sealed class BrowserManager : IBrowserManager
                 MarkTabInteractive(handle);
             }
             catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (AgentBrowserSelectorException)
             {
                 throw;
             }
@@ -820,9 +860,14 @@ public sealed class BrowserManager : IBrowserManager
         string text,
         int delay,
         bool clearFirst,
+        int waitTimeoutMs = 30000,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(selector);
+        if (waitTimeoutMs < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(waitTimeoutMs), "waitTimeoutMs must be zero or positive.");
+        }
 
         var handle = GetHandle(sessionId);
         await handle.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -830,6 +875,11 @@ public sealed class BrowserManager : IBrowserManager
         {
             try
             {
+                if (waitTimeoutMs > 0)
+                {
+                    await WaitForActionableAsync(handle.Page, selector, waitTimeoutMs).ConfigureAwait(false);
+                }
+
                 if (clearFirst)
                 {
                     await handle.Page.EvaluateFunctionAsync<object>(
@@ -844,6 +894,10 @@ public sealed class BrowserManager : IBrowserManager
                 MarkTabInteractive(handle);
             }
             catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (AgentBrowserSelectorException)
             {
                 throw;
             }
@@ -940,6 +994,142 @@ public sealed class BrowserManager : IBrowserManager
 
             PublishEvent(new BrowserErrorEvent(sessionId, entry.Message, entry.Timestamp));
         };
+
+        page.Request += (_, args) =>
+        {
+            var request = args.Request;
+            var resourceType = request.ResourceType.ToString().ToLowerInvariant();
+            var blocked = handle.BlockedResourceTypes.Contains(resourceType);
+            var entry = new NetworkEntry
+            {
+                Timestamp = DateTimeOffset.UtcNow,
+                Url = request.Url,
+                Method = request.Method?.Method ?? "GET",
+                ResourceType = resourceType,
+                Blocked = blocked,
+                RequestId = request.Id
+            };
+
+            lock (handle.Network)
+            {
+                handle.Network.Add(entry);
+                handle.NetworkByRequest[request.Id] = entry;
+                TrimNetworkBuffer(handle);
+            }
+
+            if (handle.InterceptRequests)
+            {
+                _ = ContinueOrAbortRequestAsync(request, blocked);
+            }
+        };
+
+        page.Response += (_, args) =>
+        {
+            var response = args.Response;
+            var requestId = response.Request?.Id;
+            if (requestId is null)
+            {
+                return;
+            }
+
+            lock (handle.Network)
+            {
+                if (handle.NetworkByRequest.TryGetValue(requestId, out var entry))
+                {
+                    entry.Status = (int)response.Status;
+                }
+            }
+        };
+
+        page.RequestFailed += (_, args) =>
+        {
+            var request = args.Request;
+            lock (handle.Network)
+            {
+                if (handle.NetworkByRequest.TryGetValue(request.Id, out var entry))
+                {
+                    entry.Error = request.FailureText ?? "Request failed";
+                }
+            }
+        };
+    }
+
+    private static async Task ContinueOrAbortRequestAsync(IRequest request, bool blocked)
+    {
+        try
+        {
+            if (blocked)
+            {
+                await request.AbortAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                await request.ContinueAsync().ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            // The request was already handled or the page closed; nothing else to do.
+        }
+    }
+
+    private static async Task WaitForActionableAsync(IPage page, string selector, int timeoutMs)
+    {
+        try
+        {
+            var element = await page.WaitForSelectorAsync(selector, new WaitForSelectorOptions
+            {
+                Timeout = timeoutMs,
+                Visible = true
+            }).ConfigureAwait(false);
+
+            if (element is null)
+            {
+                throw new AgentBrowserSelectorException(
+                    $"No element matches '{selector}'.",
+                    new ArgumentException("Selector not found.", nameof(selector)));
+            }
+        }
+        catch (WaitTaskTimeoutException ex)
+        {
+            throw new AgentBrowserSelectorException(
+                $"Timed out after {timeoutMs} ms waiting for '{selector}' to become visible.", ex);
+        }
+    }
+
+    private void TrimNetworkBuffer(SessionHandle handle)
+    {
+        if (handle.Network.Count <= MaxNetworkEntries)
+        {
+            return;
+        }
+
+        var removeCount = handle.Network.Count - MaxNetworkEntries;
+        for (var i = 0; i < removeCount; i++)
+        {
+            var old = handle.Network[i];
+            if (old.RequestId is not null)
+            {
+                handle.NetworkByRequest.Remove(old.RequestId);
+            }
+        }
+
+        handle.Network.RemoveRange(0, removeCount);
+    }
+
+    private static HashSet<string> NormalizeBlockedResourceTypes(IEnumerable<string>? values)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values ?? Array.Empty<string>())
+        {
+            var normalized = value?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(normalized))
+            {
+                set.Add(normalized);
+            }
+        }
+
+        return set;
     }
 
     private static void TrimBuffer<T>(List<T> buffer, int max)

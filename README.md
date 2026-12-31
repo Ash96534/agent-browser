@@ -50,10 +50,13 @@ AgentBrowser gives autonomous AI agents fine-grained, programmatic control over 
 - Navigation to absolute URLs with configurable wait states (`Load`, `DOMContentLoaded`, `NetworkIdle0`, `NetworkIdle2`)
 - Rendered HTML and visible body text retrieval
 - Content output in `text`, `html`, or `markdown` formats
+- `maxChars`/`offset` content slicing (`totalChars`, `truncated`) for long pages
+- Idle sessions are closed automatically (`AGENTBROWSER_IDLE_TIMEOUT_SECONDS`, default 900, `0` disables)
+- Chromium processes are released when the host shuts down
 
 ### DOM interaction
-- Click elements by CSS selector with configurable button, delay, and click count
-- Type text into elements with optional clear-first and keystroke delay
+- Click elements by CSS selector with configurable button, delay, click count, and visibility wait (`waitTimeoutMs`, default 30000)
+- Type text into elements with optional clear-first, keystroke delay, and the same visibility wait
 - Execute arbitrary JavaScript expressions and return typed results
 - Wait for a selector with configurable timeout
 - Fill form fields by visible label text
@@ -76,12 +79,15 @@ AgentBrowser gives autonomous AI agents fine-grained, programmatic control over 
 ### Browser telemetry
 - Console log messages per session
 - Page error messages per session
+- Network request log per session (URL, method, resource type, status, error, blocked)
+- Optional resource-type blocking per session via `blockedResourceTypes`
 - Session health: active, browser-closed, page-closed
 - Diagnostics endpoint: uptime, active sessions, Chromium availability
 
 ### MCP server
 - stdio transport using the official `ModelContextProtocol` C# SDK
-- Tools for session lifecycle, navigation, DOM interaction, screenshots, extraction, telemetry, health, and restart
+- Tools for session lifecycle, navigation, DOM interaction, screenshots, extraction, telemetry (including network log), health, and restart
+- `browse_get_content` (text/markdown/html with optional slicing), `browse_wait_for`, `browse_get_network`, and element screenshots by selector
 - Logs go to stderr; stdout contains only MCP protocol frames
 
 ### Safety and security
@@ -168,6 +174,7 @@ All configuration is via environment variables. None are required for local deve
 | `AGENTBROWSER_PERSISTENCE` | Set `true` to enable SQLite operation audit log. | unset |
 | `AGENTBROWSER_SQLITE_PATH` | Override the SQLite operation database path. | `<output dir>/agentbrowser-operations.db` |
 | `AGENTBROWSER_BROWSER_CACHE` | Override the Chromium cache path. | `<output dir>/.agentbrowser-cache` |
+| `AGENTBROWSER_IDLE_TIMEOUT_SECONDS` | Close sessions unused for this many seconds (`0` disables the idle reaper). | `900` |
 
 Read [SECURITY.md](SECURITY.md) for the full threat model.
 
@@ -177,7 +184,7 @@ Read [SECURITY.md](SECURITY.md) for the full threat model.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `/session` | Create a new browser session |
+| `POST` | `/session` | Create a new browser session. Body accepts `headless`, `viewport`, `userAgent`, `args`, and `blockedResourceTypes` (e.g. `["image","font"]`) |
 | `GET` | `/session` | List all active sessions |
 | `GET` | `/session/{id}` | Get session state |
 | `DELETE` | `/session/{id}` | Close a session |
@@ -187,15 +194,17 @@ Read [SECURITY.md](SECURITY.md) for the full threat model.
 | Method | Route | Description |
 |--------|-------|-------------|
 | `POST` | `/session/{sessionId}/navigate` | Navigate to an absolute URL |
-| `GET` | `/session/{sessionId}/html` | Get rendered HTML |
-| `GET` | `/session/{sessionId}/content?format=text\|html\|markdown` | Get page content |
+| `GET` | `/session/{sessionId}/html?maxChars=...&offset=...` | Get rendered HTML |
+| `GET` | `/session/{sessionId}/content?format=text\|html\|markdown&maxChars=...&offset=...` | Get page content |
+
+`maxChars` caps how many characters are returned and `offset` skips from the start; both are optional. Responses include `totalChars` (length before slicing) and `truncated` (`true` while more characters follow).
 
 ### DOM and JavaScript
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `/session/{sessionId}/dom/click` | Click an element by CSS selector |
-| `POST` | `/session/{sessionId}/dom/type` | Type text into an element |
+| `POST` | `/session/{sessionId}/dom/click` | Click an element by CSS selector (waits for it to be visible) |
+| `POST` | `/session/{sessionId}/dom/type` | Type text into an element (waits for it to be visible) |
 | `POST` | `/session/{sessionId}/dom/execute` | Execute JavaScript |
 | `GET` | `/session/{sessionId}/dom/wait?selector=...&timeout=...` | Wait for a selector |
 | `POST` | `/session/{sessionId}/dom/fill` | Fill fields by visible label text |
@@ -233,6 +242,7 @@ Screenshot query parameters: `type` (`viewport`, `fullpage`, `element`), `select
 |--------|-------|-------------|
 | `GET` | `/session/{sessionId}/console` | Recent console log messages |
 | `GET` | `/session/{sessionId}/errors` | Recent page error messages |
+| `GET` | `/session/{sessionId}/network` | Recent network requests: URL, method, resource type, status, error, blocked |
 | `GET` | `/session/{sessionId}/health` | Session health: active, browser-closed, page-closed |
 | `POST` | `/session/{sessionId}/restart` | Recycle the browser and page, preserving session ID |
 
@@ -255,7 +265,7 @@ Endpoint: `/ws/session/{sessionId}`
 | `load-complete` | Page load completed |
 | `error` | Page error |
 
-DOM mutation and network events are not implemented.
+DOM mutation and network events are not pushed over the WebSocket; use `GET /session/{sessionId}/network` to poll the network log.
 
 ## MCP tools
 
@@ -274,7 +284,10 @@ The MCP server uses stdio and the standard `initialize`, `tools/list`, and `tool
 | `browse_click` | Click an element |
 | `browse_type` | Type text into an element |
 | `browse_get_html` | Get rendered HTML |
-| `browse_get_screenshot` | Capture a screenshot |
+| `browse_get_content` | Get text, markdown or html content (optional `maxChars`/`offset`) |
+| `browse_wait_for` | Wait for a CSS selector to appear |
+| `browse_get_network` | Recent network requests for a session |
+| `browse_get_screenshot` | Capture a viewport, full-page or element (`selector`) screenshot |
 | `browse_execute_js` | Execute JavaScript |
 | `browse_get_metadata` | Extract metadata |
 | `browse_get_prices` | Extract prices |
@@ -333,7 +346,8 @@ Read [SECURITY.md](SECURITY.md) for the full threat model, configuration guidanc
 | `401 Unauthorized` | API key required | Set `AGENTBROWSER_API_KEY` and provide it on requests |
 | `400 NavigationFailure` | Blocked scheme or host | Check URL scheme and `AGENTBROWSER_ALLOWED_HOSTS` |
 | `413 Request entity too large` | Request body exceeds limit | Reduce payload or raise `AGENTBROWSER_MAX_REQUEST_BYTES` |
-| Session missing | Session closed or expired | Create a new session |
+| Session missing | Session closed, expired, or reaped after `AGENTBROWSER_IDLE_TIMEOUT_SECONDS` | Create a new session |
+| Element click/type timeout | Element never became visible | Confirm the selector, or lower/raise `waitTimeoutMs` |
 
 Browser tests use local `data:` URLs and do not access the public network. They require a downloaded Chromium binary.
 

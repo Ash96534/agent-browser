@@ -87,6 +87,7 @@ public static class BrowserTools
         [Description("Delay between mouse down and up in milliseconds.")] int delay = 0,
         [Description("0 = left, 1 = middle, 2 = right.")] int button = 0,
         [Description("Number of clicks.")] int clickCount = 1,
+        [Description("Milliseconds to wait for the element to become visible before clicking. 0 skips the wait.")] int waitTimeoutMs = 30000,
         CancellationToken cancellationToken = default)
     {
         var domService = services.GetRequiredService<IDomService>();
@@ -97,7 +98,8 @@ public static class BrowserTools
             {
                 Delay = delay,
                 Button = button,
-                ClickCount = clickCount
+                ClickCount = clickCount,
+                WaitTimeoutMs = waitTimeoutMs
             }
         };
 
@@ -117,6 +119,7 @@ public static class BrowserTools
         [Description("Text to type.")] string text,
         [Description("Delay between keystrokes in milliseconds.")] int delay = 0,
         [Description("Clear the field before typing.")] bool clearFirst = true,
+        [Description("Milliseconds to wait for the element to become visible before typing. 0 skips the wait.")] int waitTimeoutMs = 30000,
         CancellationToken cancellationToken = default)
     {
         var domService = services.GetRequiredService<IDomService>();
@@ -125,7 +128,8 @@ public static class BrowserTools
             Selector = selector,
             Text = text,
             Delay = delay,
-            ClearFirst = clearFirst
+            ClearFirst = clearFirst,
+            WaitTimeoutMs = waitTimeoutMs
         };
 
         await domService.TypeAsync(sessionId, request, cancellationToken).ConfigureAwait(false);
@@ -143,9 +147,59 @@ public static class BrowserTools
         CancellationToken cancellationToken = default)
     {
         var navigationService = services.GetRequiredService<INavigationService>();
-        var response = await navigationService.GetHtmlAsync(sessionId, cancellationToken)
+        var response = await navigationService.GetHtmlAsync(sessionId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         return response.Html;
+    }
+
+    /// <summary>
+    /// Gets page content as text, markdown or html, optionally sliced for long pages.
+    /// </summary>
+    [McpServerTool(Name = "browse_get_content")]
+    [Description("Get the page content as text, markdown or html. Use maxChars and offset to page through long content.")]
+    public static async Task<HtmlResponse> GetContent(
+        IServiceProvider services,
+        [Description("The session ID returned by browse_create_session.")] string sessionId,
+        [Description("Content format: text, markdown, or html.")] string format = "text",
+        [Description("Maximum characters to return. Omit for the whole content.")] int? maxChars = null,
+        [Description("Characters to skip from the start of the content.")] int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var navigationService = services.GetRequiredService<INavigationService>();
+        return await navigationService.GetContentAsync(
+                sessionId, ContentFormatParser.ParseOrDefault(format), maxChars, offset, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Waits until a selector is present on the page.
+    /// </summary>
+    [McpServerTool(Name = "browse_wait_for")]
+    [Description("Wait until an element matching the CSS selector is present on the page.")]
+    public static async Task<bool> WaitFor(
+        IServiceProvider services,
+        [Description("The session ID returned by browse_create_session.")] string sessionId,
+        [Description("CSS selector to wait for.")] string selector,
+        [Description("Timeout in milliseconds. Defaults to 30000.")] int timeout = 30000,
+        CancellationToken cancellationToken = default)
+    {
+        var domService = services.GetRequiredService<IDomService>();
+        await domService.WaitForSelectorAsync(sessionId, selector, timeout, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the buffered network request log for a session.
+    /// </summary>
+    [McpServerTool(Name = "browse_get_network")]
+    [Description("Get the recent network requests for a session (url, method, resource type, status, error, blocked).")]
+    public static async Task<IReadOnlyList<NetworkEntry>> GetNetwork(
+        IServiceProvider services,
+        [Description("The session ID returned by browse_create_session.")] string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var browserManager = services.GetRequiredService<IBrowserManager>();
+        return await browserManager.GetNetworkLogAsync(sessionId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -160,13 +214,21 @@ public static class BrowserTools
         [Description("Image format: png, jpeg, jpg, or webp.")] string format = "png",
         [Description("JPEG/WebP quality from 0 to 100.")] int? quality = null,
         [Description("Maximum allowed screenshot size in bytes.")] int? maxBytes = null,
+        [Description("Optional CSS selector: capture only this element (implies type=element).")] string? selector = null,
+        [Description("Screenshot type: viewport, fullpage, or element. Inferred from selector/fullPage when omitted.")] string? type = null,
         CancellationToken cancellationToken = default)
     {
         var screenshotService = services.GetRequiredService<IScreenshotService>();
+        var screenshotType = !string.IsNullOrWhiteSpace(type)
+            ? Enum.Parse<ScreenshotType>(type, ignoreCase: true)
+            : !string.IsNullOrWhiteSpace(selector)
+                ? ScreenshotType.Element
+                : fullPage ? ScreenshotType.FullPage : ScreenshotType.Viewport;
         var request = new ScreenshotRequest
         {
-            Type = fullPage ? AgentBrowser.Shared.Models.ScreenshotType.FullPage : AgentBrowser.Shared.Models.ScreenshotType.Viewport,
-            FullPage = fullPage,
+            Type = screenshotType,
+            Selector = selector,
+            FullPage = screenshotType == ScreenshotType.FullPage,
             Format = format,
             Quality = quality,
             MaxBytes = maxBytes

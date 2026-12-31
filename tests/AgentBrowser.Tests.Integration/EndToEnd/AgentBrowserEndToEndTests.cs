@@ -77,6 +77,20 @@ public class AgentBrowserEndToEndTests
 
             var content = await client.GetFromJsonAsync<HtmlResponse>($"/session/{session.Id}/content?format=text");
             Assert.Contains("E2E Shop", content!.Html);
+            Assert.True(content.TotalChars >= content.Html.Length);
+            Assert.False(content.Truncated);
+
+            // Content can be paged so a long page never floods an agent's context.
+            var sliced = await client.GetFromJsonAsync<HtmlResponse>(
+                $"/session/{session.Id}/content?format=text&maxChars=10&offset=2");
+            Assert.Equal(10, sliced!.Html.Length);
+            Assert.Equal(content.TotalChars, sliced.TotalChars);
+            Assert.True(sliced.Truncated);
+            Assert.Equal(content.Html.Substring(2, 10), sliced.Html);
+
+            // The session's network log recorded the document request.
+            var network = await client.GetFromJsonAsync<IReadOnlyList<NetworkEntry>>($"/session/{session.Id}/network");
+            Assert.Contains(network!, entry => entry.Url.StartsWith("data:text/html", StringComparison.Ordinal));
 
             // 3. Extract everything the fixture hides in markup.
             var metadata = await client.GetFromJsonAsync<PageMetadata>($"/session/{session.Id}/extract/metadata");
@@ -144,6 +158,45 @@ public class AgentBrowserEndToEndTests
             // 8. Always release Chromium.
             var close = await client.DeleteAsync($"/session/{session.Id}");
             Assert.Equal(HttpStatusCode.OK, close.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Agent_CanBlockResourceTypesAndSeeThemInTheNetworkLog()
+    {
+        const string imageFixture = """
+            <!doctype html>
+            <html><head><title>Blocked Image</title></head>
+            <body><h1>Blocked Image</h1><img src="https://example.com/never-fetched.png" alt="blocked"></body>
+            </html>
+            """;
+        var dataUrl = "data:text/html;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(imageFixture));
+
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        var createResponse = await client.PostAsJsonAsync("/session", new SessionOptions
+        {
+            Headless = true,
+            BlockedResourceTypes = ["image"]
+        });
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+        var session = await createResponse.Content.ReadFromJsonAsync<SessionResponse>();
+
+        try
+        {
+            var navigate = await client.PostAsJsonAsync(
+                $"/session/{session!.Id}/navigate", new NavigateRequest { Url = dataUrl });
+            Assert.Equal(HttpStatusCode.OK, navigate.StatusCode);
+
+            var network = await client.GetFromJsonAsync<IReadOnlyList<NetworkEntry>>($"/session/{session.Id}/network");
+            Assert.NotNull(network);
+            Assert.Contains(network!, entry => entry.ResourceType == "image" && entry.Blocked);
+            Assert.DoesNotContain(network!, entry => entry.ResourceType == "document" && entry.Blocked);
+        }
+        finally
+        {
+            await client.DeleteAsync($"/session/{session!.Id}");
         }
     }
 }

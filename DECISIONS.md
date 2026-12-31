@@ -102,9 +102,50 @@
 
 **Decision:** Dockerfile, systemd unit, and PowerShell publish script included. No official package manager release yet.
 
+## Content slicing
+
+**Decision:** `/html` and `/content` accept optional `maxChars` and `offset`; responses include `totalChars` and `truncated`.
+
+**Rationale:** Agents need to page through long pages instead of overflowing their context window. Defaults keep the old behavior (the full content).
+
+**Current status:** Implemented and verified.
+
+## Network log and resource blocking
+
+**Decision:** Each session keeps a 200-entry network request log (URL, method, resource type, status, error, blocked) exposed at `GET /session/{id}/network` and MCP `browse_get_network`. `POST /session` accepts `blockedResourceTypes` (e.g. `["image","font"]`) to abort those requests before they load.
+
+**Rationale:** Agents need visibility into failed requests and heavy assets, and blocking assets speeds up scraping. Only request logging and resource-type blocking are supported — request/response modification is not.
+
+**Current status:** Implemented and verified.
+
+## Idle session cleanup
+
+**Decision:** A background reaper closes sessions whose `LastAccessedAt` is older than `AGENTBROWSER_IDLE_TIMEOUT_SECONDS` (default 900, `0` disables). The host also disposes the browser manager on shutdown.
+
+**Rationale:** An agent crash must not leave Chromium processes behind.
+
+**Current status:** Implemented and verified.
+
+## Actionable interactions
+
+**Decision:** `dom/click` and `dom/type` wait for the target to be attached and visible before acting (`waitTimeoutMs`, default 30000, `0` skips the wait).
+
+**Rationale:** SPA elements mount after initial load; failing on the first frame is the main source of agent flakiness. A clear timeout naming the selector is easier to act on.
+
+**Current status:** Implemented and verified.
+
+## MCP parity
+
+**Decision:** MCP exposes `browse_get_content`, `browse_wait_for`, `browse_get_network`, and element screenshots via `selector`/`type` on `browse_get_screenshot`.
+
+**Rationale:** Agents calling MCP tools should have the same reading and observation capabilities as agents calling REST.
+
+**Current status:** Implemented and verified.
+
 ## Open decisions
 
 - Browser pool and crash recovery.
 - License selection.
 - Multi-tab support.
-- Network interception.
+- Network interception beyond request logging and resource-type blocking (request/response modification).
+- WebSocket push of network events (currently polled via the network log).

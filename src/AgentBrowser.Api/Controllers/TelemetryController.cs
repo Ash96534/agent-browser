@@ -31,6 +31,16 @@ public sealed class TelemetryController : ControllerBase
     }
 
     /// <summary>
+    /// Gets the buffered network request log for a session.
+    /// </summary>
+    [HttpGet("network")]
+    public async Task<ActionResult> GetNetworkLog(string sessionId, CancellationToken cancellationToken)
+    {
+        var entries = await _browserManager.GetNetworkLogAsync(sessionId, cancellationToken);
+        return Ok(entries);
+    }
+
+    /// <summary>
     /// Gets the crash or closed state of a session.
     /// </summary>
     [HttpGet("health")]

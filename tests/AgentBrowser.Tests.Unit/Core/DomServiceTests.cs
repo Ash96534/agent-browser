@@ -41,7 +41,7 @@ public class DomServiceTests
 
         await service.TypeAsync("session-1", request);
 
-        manager.Verify(m => m.TypeAsync("session-1", "#email", "hello", 5, false,
+        manager.Verify(m => m.TypeAsync("session-1", "#email", "hello", 5, false, 30000,
             It.IsAny<CancellationToken>()), Times.Once);
     }
 

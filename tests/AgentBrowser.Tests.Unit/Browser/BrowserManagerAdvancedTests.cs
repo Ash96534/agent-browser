@@ -69,6 +69,8 @@ public class BrowserManagerAdvancedTests
         page.Setup(p => p.SetUserAgentAsync(It.IsAny<string>(), It.IsAny<UserAgentMetadata>()))
             .Returns(Task.CompletedTask);
         page.Setup(p => p.QuerySelectorAsync(".btn")).ReturnsAsync(element.Object);
+        page.Setup(p => p.WaitForSelectorAsync(It.IsAny<string>(), It.IsAny<WaitForSelectorOptions>()))
+            .ReturnsAsync(element.Object);
 
         var browser = new Mock<IBrowser>();
         browser.Setup(b => b.NewPageAsync()).ReturnsAsync(page.Object);

@@ -113,6 +113,8 @@ public class BrowserManagerDomTests
             .Returns(Task.CompletedTask);
         page.Setup(p => p.ClickAsync(It.IsAny<string>(), It.IsAny<PuppeteerSharp.Input.ClickOptions>()))
             .Returns(Task.CompletedTask);
+        page.Setup(p => p.WaitForSelectorAsync(It.IsAny<string>(), It.IsAny<WaitForSelectorOptions>()))
+            .ReturnsAsync(new Mock<IElementHandle>().Object);
         page.SetupGet(p => p.Url).Returns("about:blank");
 
         var browser = new Mock<IBrowser>();

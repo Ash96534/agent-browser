@@ -21,6 +21,9 @@ public class ClickOptions
     public int Delay { get; set; } = 0;
     public int Button { get; set; } = 0;
     public int ClickCount { get; set; } = 1;
+
+    /// <summary>Milliseconds to wait for the element to become visible before clicking. 0 skips the wait.</summary>
+    public int WaitTimeoutMs { get; set; } = 30000;
 }
 
 public class TypeOptions

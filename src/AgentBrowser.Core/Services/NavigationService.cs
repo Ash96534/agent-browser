@@ -45,10 +45,14 @@ public sealed class NavigationService : INavigationService
     }
 
     /// <inheritdoc />
-    public async Task<HtmlResponse> GetHtmlAsync(string sessionId, CancellationToken cancellationToken = default)
+    public async Task<HtmlResponse> GetHtmlAsync(
+        string sessionId,
+        int? maxChars = null,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
     {
         var html = await _browserManager.GetHtmlAsync(sessionId, cancellationToken).ConfigureAwait(false);
-        return new HtmlResponse { Html = html, Format = "html" };
+        return Slice(html, "html", maxChars, offset);
     }
 
     private static string FormatName(ContentFormat format) => format switch
@@ -59,10 +63,45 @@ public sealed class NavigationService : INavigationService
     };
 
     /// <inheritdoc />
-    public async Task<HtmlResponse> GetContentAsync(string sessionId, ContentFormat format = ContentFormat.Text, CancellationToken cancellationToken = default)
+    public async Task<HtmlResponse> GetContentAsync(
+        string sessionId,
+        ContentFormat format = ContentFormat.Text,
+        int? maxChars = null,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
     {
         var content = await _browserManager.GetContentAsync(sessionId, format, cancellationToken)
             .ConfigureAwait(false);
-        return new HtmlResponse { Html = content, Format = FormatName(format) };
+        return Slice(content, FormatName(format), maxChars, offset);
+    }
+
+    /// <summary>
+    /// Returns the whole content, or the <paramref name="offset"/>.. slice of at most
+    /// <paramref name="maxChars"/> characters, with enough metadata for an agent to ask for the next page.
+    /// </summary>
+    private static HtmlResponse Slice(string content, string format, int? maxChars, int offset)
+    {
+        if (offset < 0)
+        {
+            throw new ArgumentException("offset must be zero or positive.", nameof(offset));
+        }
+
+        if (maxChars is < 0)
+        {
+            throw new ArgumentException("maxChars must be zero or positive.", nameof(maxChars));
+        }
+
+        var total = content.Length;
+        var start = Math.Min(offset, total);
+        var available = total - start;
+        var take = maxChars is null ? available : Math.Min(maxChars.Value, available);
+
+        return new HtmlResponse
+        {
+            Html = content.Substring(start, take),
+            Format = format,
+            TotalChars = total,
+            Truncated = start + take < total
+        };
     }
 }

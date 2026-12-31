@@ -20,6 +20,11 @@
 - Screenshot maximum-byte enforcement and image metadata in the response.
 - Browser smoke tests using local `data:` URLs.
 - End-to-end test driving the public HTTP API against a real Chromium session (no mocks).
+- Content slicing for `/html` and `/content` via `maxChars`/`offset`, returning `totalChars` and `truncated`.
+- Per-session network request log at `GET /session/{id}/network` and per-session `blockedResourceTypes` on `POST /session`.
+- Idle session reaper (`AGENTBROWSER_IDLE_TIMEOUT_SECONDS`, default 900, `0` disables) and browser cleanup on host shutdown.
+- Actionable click/type: both wait for the target to be visible (`waitTimeoutMs`, default 30000).
+- MCP tools `browse_get_content`, `browse_wait_for`, `browse_get_network`, and element screenshots by `selector`.
 
 ### Fixed
 

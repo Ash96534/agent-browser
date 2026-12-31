@@ -40,7 +40,8 @@ public sealed class DomService : IDomService
         ArgumentNullException.ThrowIfNull(request);
 
         await _browserManager
-            .TypeAsync(sessionId, request.Selector, request.Text, request.Delay, request.ClearFirst, cancellationToken)
+            .TypeAsync(sessionId, request.Selector, request.Text, request.Delay, request.ClearFirst,
+                request.WaitTimeoutMs, cancellationToken)
             .ConfigureAwait(false);
 
         _logger.LogInformation("Typed text into element with selector {Selector}", request.Selector);

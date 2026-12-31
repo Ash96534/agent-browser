@@ -49,6 +49,11 @@ public interface IBrowserManager : IAsyncDisposable
     Task<IReadOnlyList<PageErrorEntry>> GetPageErrorsAsync(string sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the buffered network request log for a session.
+    /// </summary>
+    Task<IReadOnlyList<NetworkEntry>> GetNetworkLogAsync(string sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets visible, actionable elements on the current page.
     /// </summary>
     Task<IReadOnlyList<ClickableElement>> GetClickableElementsAsync(string sessionId, CancellationToken cancellationToken = default);
@@ -104,9 +109,9 @@ public interface IBrowserManager : IAsyncDisposable
     Task ClickAsync(string sessionId, string selector, ClickOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Types text into an element.
+    /// Types text into an element, waiting up to <paramref name="waitTimeoutMs"/> for it to be visible first.
     /// </summary>
-    Task TypeAsync(string sessionId, string selector, string text, int delay, bool clearFirst, CancellationToken cancellationToken = default);
+    Task TypeAsync(string sessionId, string selector, string text, int delay, bool clearFirst, int waitTimeoutMs = 30000, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Waits for a selector to appear.

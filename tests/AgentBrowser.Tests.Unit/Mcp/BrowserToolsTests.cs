@@ -102,6 +102,46 @@ public class BrowserToolsTests
         Assert.Equal("USD", prices[0].Currency);
     }
 
+    [Fact]
+    public async Task GetContent_UsesNavigationServiceWithSliceArguments()
+    {
+        var navigation = new Mock<INavigationService>();
+        navigation.Setup(n => n.GetContentAsync("session-1", ContentFormat.Text, 50, 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HtmlResponse { Html = "slice", Format = "text", TotalChars = 100, Truncated = true });
+        using var provider = BuildProvider(services => services.AddSingleton(navigation.Object));
+
+        var result = await BrowserTools.GetContent(provider, "session-1", "text", maxChars: 50, offset: 10);
+
+        Assert.Equal("slice", result.Html);
+        Assert.True(result.Truncated);
+    }
+
+    [Fact]
+    public async Task WaitFor_UsesDomService()
+    {
+        var dom = new Mock<IDomService>();
+        dom.Setup(d => d.WaitForSelectorAsync("session-1", ".ready", 1500, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        using var provider = BuildProvider(services => services.AddSingleton(dom.Object));
+
+        Assert.True(await BrowserTools.WaitFor(provider, "session-1", ".ready", 1500));
+        dom.Verify(d => d.WaitForSelectorAsync("session-1", ".ready", 1500, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetNetwork_UsesBrowserManagerLog()
+    {
+        var manager = new Mock<IBrowserManager>();
+        manager.Setup(m => m.GetNetworkLogAsync("session-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new NetworkEntry { Url = "https://example.com", Method = "GET", ResourceType = "document", Status = 200 } });
+        using var provider = BuildProvider(services => services.AddSingleton(manager.Object));
+
+        var entries = await BrowserTools.GetNetwork(provider, "session-1");
+
+        var entry = Assert.Single(entries);
+        Assert.Equal(200, entry.Status);
+    }
+
     private static ServiceProvider BuildProvider(Action<ServiceCollection> configure)
     {
         var services = new ServiceCollection();

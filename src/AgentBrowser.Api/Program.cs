@@ -1,5 +1,6 @@
 using AgentBrowser.Api.Middleware;
 using AgentBrowser.Api.Persistence;
+using AgentBrowser.Api.Services;
 using AgentBrowser.Api.WebSockets;
 using AgentBrowser.Browser.Browser;
 
@@ -11,6 +12,8 @@ builder.Services.AddAgentBrowserCore();
 builder.Services.AddSingleton<OperationStore>();
 builder.Services.AddSingleton<WebSocketHandler>();
 builder.Services.AddSingleton<IBrowserEventSink>(sp => sp.GetRequiredService<WebSocketHandler>());
+builder.Services.AddSingleton<IdleSessionReaper>();
+builder.Services.AddHostedService<SessionReaperHostedService>();
 
 var corsOrigins = Environment.GetEnvironmentVariable("AGENTBROWSER_CORS_ORIGINS");
 var allowedCorsOrigins = corsOrigins?.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -22,6 +25,20 @@ if (allowedCorsOrigins.Length > 0)
 }
 
 var app = builder.Build();
+
+// Release every Chromium process when the host stops.
+var browserManager = app.Services.GetRequiredService<IBrowserManager>();
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    try
+    {
+        browserManager.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+    catch
+    {
+        // Best effort during shutdown.
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {

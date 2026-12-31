@@ -18,10 +18,11 @@ Date: 2026-12-31
 - `dotnet restore AgentBrowser.sln --nologo`: passed.
 - `dotnet build AgentBrowser.sln --nologo -warnaserror`: 0 warnings, 0 errors.
 - `dotnet test AgentBrowser.sln --no-build --nologo`:
-  - Unit: 58 passed
-  - Integration: 30 passed, including `EndToEnd/AgentBrowserEndToEndTests` (public HTTP API, real Chromium, no mocks: create → navigate → text/metadata/prices/links/forms → type + click + JS check → screenshot → console → restart → close).
-- Independent agent check: a separate QA subagent drove the live API (`http://localhost:5000`) against a real Chromium "Agent Check" fixture and reported **15/15 PASS** (session, navigate, content, metadata, prices incl. `$1,234.50 → 1234.50`, links, forms, type, click, execute JS → `"clicked:hello"`, PNG screenshot, console log, health, restart preserving id/URL, delete).
+  - Unit: 65 passed
+  - Integration: 31 passed, including `EndToEnd/AgentBrowserEndToEndTests` (public HTTP API, real Chromium, no mocks: create → navigate → text/metadata/prices/links/forms → content slicing → network log → type + click + JS check → screenshot → console → restart → close; and a second run with `blockedResourceTypes: ["image"]` confirming the blocked request appears in the network log).
+- Independent agent check (2026-12-31): a separate QA subagent drove the live API (`http://localhost:5000`) against a real Chromium "Agent Check" fixture and reported **15/15 PASS** (session, navigate, content, metadata, prices incl. `$1,234.50 → 1234.50`, links, forms, type, click, execute JS → `"clicked:hello"`, PNG screenshot, console log, health, restart preserving id/URL, delete).
 - Follow-ups from that run: `/navigate` now accepts string `waitUntil` values (`"Load"`, `"DOMContentLoaded"`, ...) instead of only enum integers.
+- Update batch verified: content slicing (`maxChars`/`offset`, `totalChars`, `truncated`), network log, blocked resource types, visible-wait click/type, idle reaper unit tests, MCP tools `browse_get_content` / `browse_wait_for` / `browse_get_network`.
 
 ## Notes
 
