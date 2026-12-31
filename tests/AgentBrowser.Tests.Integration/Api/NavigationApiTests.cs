@@ -30,6 +30,25 @@ public class NavigationApiTests
     }
 
     [Fact]
+    public async Task Navigate_AcceptsWaitUntilAsString()
+    {
+        using var factory = new ApiFactory();
+        NavigateRequest? captured = null;
+        factory.Manager
+            .Setup(m => m.NavigateAsync("session-1", It.IsAny<NavigateRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<string, NavigateRequest, CancellationToken>((_, request, _) => captured = request)
+            .ReturnsAsync(new PageNavigationResult("https://example.com", "Example Domain"));
+
+        using var client = factory.CreateClient();
+        var response = await client.PostAsync("/session/session-1/navigate",
+            new StringContent("""{"url":"https://example.com","waitUntil":"DOMContentLoaded"}""",
+                System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(WaitUntil.DOMContentLoaded, captured!.WaitUntil);
+    }
+
+    [Fact]
     public async Task Navigate_UnknownSession_ReturnsNotFound()
     {
         using var factory = new ApiFactory();

@@ -19,6 +19,7 @@
 - Clickable element discovery, label-based form fill, confirm-gated safe clicks, and invoice extraction.
 - Screenshot maximum-byte enforcement and image metadata in the response.
 - Browser smoke tests using local `data:` URLs.
+- End-to-end test driving the public HTTP API against a real Chromium session (no mocks).
 
 ### Fixed
 
@@ -33,6 +34,7 @@
 - `dotnet run` listens on the documented port 5000 again (launch profile previously forced 5031).
 - Price extraction parses thousands separators correctly (`$1,234.50` was returned as `1.23`).
 - Form extraction reports `type: "text"` for `<input>` elements without a type attribute.
+- `waitUntil` on `/navigate` accepts the documented string names (`"Load"`, `"DOMContentLoaded"`, `"NetworkIdle0"`, `"NetworkIdle2"`) instead of only enum integers.
 
 ### Supported
 

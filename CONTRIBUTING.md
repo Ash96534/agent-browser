@@ -9,6 +9,8 @@ dotnet test AgentBrowser.sln --no-build --nologo
 
 Browser tests use local `data:` URLs and require Chromium. They are marked with `Category=Browser`.
 
+`tests/AgentBrowser.Tests.Integration/EndToEnd` drives the public HTTP API against a real Chromium session with no mocks: create session → navigate → read text/metadata/prices/links/forms → type & click → verify DOM via JS → screenshot → console logs → restart → close. Keep it passing: it is the proof that an agent can actually use the product.
+
 ## What to contribute
 
 Good first contributions:

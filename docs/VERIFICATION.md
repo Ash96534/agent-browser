@@ -13,16 +13,15 @@
 
 ## Latest run
 
-Date: 2026-11-04
+Date: 2026-12-31
 
 - `dotnet restore AgentBrowser.sln --nologo`: passed.
 - `dotnet build AgentBrowser.sln --nologo -warnaserror`: 0 warnings, 0 errors.
 - `dotnet test AgentBrowser.sln --no-build --nologo`:
-  - Unit: 49 passed
-  - Integration: 27 passed
-- API smoke: health endpoint returned `healthy`; session created; page navigated; extraction succeeded; session closed.
-- Health/restart: `GET /session/{id}/health` and `POST /session/{id}/restart` compile and register; unit and integration suites pass.
-- README rewritten with detailed feature, API, MCP, configuration, and troubleshooting sections.
+  - Unit: 58 passed
+  - Integration: 30 passed, including `EndToEnd/AgentBrowserEndToEndTests` (public HTTP API, real Chromium, no mocks: create → navigate → text/metadata/prices/links/forms → type + click + JS check → screenshot → console → restart → close).
+- Independent agent check: a separate QA subagent drove the live API (`http://localhost:5000`) against a real Chromium "Agent Check" fixture and reported **15/15 PASS** (session, navigate, content, metadata, prices incl. `$1,234.50 → 1234.50`, links, forms, type, click, execute JS → `"clicked:hello"`, PNG screenshot, console log, health, restart preserving id/URL, delete).
+- Follow-ups from that run: `/navigate` now accepts string `waitUntil` values (`"Load"`, `"DOMContentLoaded"`, ...) instead of only enum integers.
 
 ## Notes
 
