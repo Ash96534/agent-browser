@@ -9,6 +9,8 @@ dotnet test AgentBrowser.sln --no-build --nologo
 
 Browser tests use local `data:` URLs and require Chromium. They are marked with `Category=Browser`.
 
+On Linux run the browser tests as a non-root user: Chromium refuses to start sandboxed as root (containers/WSL as root need `args: ["--no-sandbox"]` on the session instead).
+
 `tests/AgentBrowser.Tests.Integration/EndToEnd` drives the public HTTP API against a real Chromium session with no mocks: create session → navigate → read text/metadata/prices/links/forms → type & click → verify DOM via JS → screenshot → console logs → restart → close. Keep it passing: it is the proof that an agent can actually use the product.
 
 ## What to contribute

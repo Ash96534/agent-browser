@@ -102,7 +102,7 @@ AgentBrowser gives autonomous AI agents fine-grained, programmatic control over 
 
 - .NET 10 SDK (10.0.301 or later); the published binary needs the .NET 10 ASP.NET Core runtime
 - Chromium, downloaded automatically on first use by PuppeteerSharp
-- Windows is locally verified; the Linux Docker image is smoke-tested; macOS is untested
+- Windows and Linux are verified (Linux natively in WSL 2 and via the Docker image); macOS is untested
 - Sufficient disk space and system dependencies for Chromium
 
 ## Quick start (60 seconds)
