@@ -91,7 +91,7 @@ public class NavigationApiTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<HtmlResponse>();
-        Assert.Equal("<html>ok</html>", body!.Html);
+        Assert.Equal("<html>ok</html>", body!.Content);
     }
 
     [Fact]
@@ -107,6 +107,6 @@ public class NavigationApiTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<HtmlResponse>();
-        Assert.Equal("visible text", body!.Html);
+        Assert.Equal("visible text", body!.Content);
     }
 }

@@ -149,7 +149,7 @@ public static class BrowserTools
         var navigationService = services.GetRequiredService<INavigationService>();
         var response = await navigationService.GetHtmlAsync(sessionId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
-        return response.Html;
+        return response.Content;
     }
 
     /// <summary>

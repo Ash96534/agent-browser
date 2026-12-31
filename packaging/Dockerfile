@@ -6,7 +6,7 @@ COPY AgentBrowser.sln .
 COPY src/ ./src/
 COPY global.json ./
 
-RUN dotnet restore AgentBrowser.sln --runtime linux-x64 \
+RUN dotnet restore src/AgentBrowser.Api/AgentBrowser.Api.csproj --runtime linux-x64 \
     && dotnet publish src/AgentBrowser.Api/AgentBrowser.Api.csproj \
        --configuration Release \
        --runtime linux-x64 \

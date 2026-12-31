@@ -76,17 +76,17 @@ public class AgentBrowserEndToEndTests
             Assert.Equal("E2E Shop", navigate.Title);
 
             var content = await client.GetFromJsonAsync<HtmlResponse>($"/session/{session.Id}/content?format=text");
-            Assert.Contains("E2E Shop", content!.Html);
-            Assert.True(content.TotalChars >= content.Html.Length);
+            Assert.Contains("E2E Shop", content!.Content);
+            Assert.True(content.TotalChars >= content.Content.Length);
             Assert.False(content.Truncated);
 
             // Content can be paged so a long page never floods an agent's context.
             var sliced = await client.GetFromJsonAsync<HtmlResponse>(
                 $"/session/{session.Id}/content?format=text&maxChars=10&offset=2");
-            Assert.Equal(10, sliced!.Html.Length);
+            Assert.Equal(10, sliced!.Content.Length);
             Assert.Equal(content.TotalChars, sliced.TotalChars);
             Assert.True(sliced.Truncated);
-            Assert.Equal(content.Html.Substring(2, 10), sliced.Html);
+            Assert.Equal(content.Content.Substring(2, 10), sliced.Content);
 
             // The session's network log recorded the document request.
             var network = await client.GetFromJsonAsync<IReadOnlyList<NetworkEntry>>($"/session/{session.Id}/network");

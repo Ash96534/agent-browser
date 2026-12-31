@@ -36,7 +36,7 @@ public class NavigationServiceTests
         var service = new NavigationService(manager.Object, NullLogger<NavigationService>.Instance);
         var response = await service.GetHtmlAsync("session-1");
 
-        Assert.Equal("<html>ok</html>", response.Html);
+        Assert.Equal("<html>ok</html>", response.Content);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class NavigationServiceTests
         var service = new NavigationService(manager.Object, NullLogger<NavigationService>.Instance);
         var response = await service.GetContentAsync("session-1");
 
-        Assert.Equal("body text", response.Html);
+        Assert.Equal("body text", response.Content);
     }
 
     [Fact]
@@ -61,17 +61,17 @@ public class NavigationServiceTests
         var service = new NavigationService(manager.Object, NullLogger<NavigationService>.Instance);
 
         var full = await service.GetContentAsync("session-1");
-        Assert.Equal("abcdefghij", full.Html);
+        Assert.Equal("abcdefghij", full.Content);
         Assert.Equal(10, full.TotalChars);
         Assert.False(full.Truncated);
 
         var middle = await service.GetContentAsync("session-1", ContentFormat.Text, maxChars: 4, offset: 2);
-        Assert.Equal("cdef", middle.Html);
+        Assert.Equal("cdef", middle.Content);
         Assert.Equal(10, middle.TotalChars);
         Assert.True(middle.Truncated);
 
         var tail = await service.GetContentAsync("session-1", ContentFormat.Text, maxChars: 4, offset: 8);
-        Assert.Equal("ij", tail.Html);
+        Assert.Equal("ij", tail.Content);
         Assert.False(tail.Truncated);
     }
 

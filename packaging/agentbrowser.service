@@ -3,15 +3,20 @@ Description=AgentBrowser API
 After=network.target
 
 [Service]
-Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
-Environment=AGENTBROWSER_API_KEY=replace-me
-Environment=AGENTBROWSER_ALLOWED_HOSTS=*.example.com
-Environment=AGENTBROWSER_BLOCK_PRIVATE_NETWORKS=true
+WorkingDirectory=/opt/agentbrowser
 ExecStart=/opt/agentbrowser/AgentBrowser.Api
 Restart=always
 RestartSec=5
 User=agentbrowser
 Group=agentbrowser
+# Set a real key before exposing the service.
+Environment=AGENTBROWSER_API_KEY=replace-me
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=AGENTBROWSER_ALLOWED_HOSTS=*.example.com
+Environment=AGENTBROWSER_BLOCK_PRIVATE_NETWORKS=true
+# Chromium is downloaded here on first use.
+Environment=AGENTBROWSER_BROWSER_CACHE=/var/lib/agentbrowser
+StateDirectory=agentbrowser
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full

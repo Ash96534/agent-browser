@@ -98,7 +98,7 @@ public sealed class NavigationService : INavigationService
 
         return new HtmlResponse
         {
-            Html = content.Substring(start, take),
+            Content = content.Substring(start, take),
             Format = format,
             TotalChars = total,
             Truncated = start + take < total

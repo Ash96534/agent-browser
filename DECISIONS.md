@@ -142,6 +142,14 @@
 
 **Current status:** Implemented and verified.
 
+## Content response naming
+
+**Decision:** `/html` and `/content` return the payload in a `content` field (previously `html`), alongside `format`, `totalChars` and `truncated`.
+
+**Rationale:** The old key was misleading for text and markdown responses. Pre-1.0 contract break accepted; all callers, tests and docs were updated together.
+
+**Current status:** Implemented and verified.
+
 ## Open decisions
 
 - Browser pool and crash recovery.

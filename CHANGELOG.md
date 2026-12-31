@@ -40,6 +40,12 @@
 - Price extraction parses thousands separators correctly (`$1,234.50` was returned as `1.23`).
 - Form extraction reports `type: "text"` for `<input>` elements without a type attribute.
 - `waitUntil` on `/navigate` accepts the documented string names (`"Load"`, `"DOMContentLoaded"`, `"NetworkIdle0"`, `"NetworkIdle2"`) instead of only enum integers.
+- `/html` and `/content` responses return the payload in `content` (previously the misleading `html` key), alongside `format`, `totalChars` and `truncated`.
+- `appsettings.json` no longer carries dead `Browser`/`Session`/`Api:Port` sections that nothing read; host address is set with `ASPNETCORE_URLS`.
+- CI now also runs on pushes to `master`, and an MCP stdio test drives real tools against real Chromium.
+- Dockerfile restores only the API project (the solution referenced test projects that were never copied into the image); added `.dockerignore`.
+- `packaging/publish.ps1` no longer passes an invalid `-c Release` to `dotnet restore` and now fails on a non-zero exit code.
+- systemd unit sets `WorkingDirectory`, a writable Chromium cache via `StateDirectory`, and documents that `AGENTBROWSER_API_KEY` must be changed.
 
 ### Supported
 

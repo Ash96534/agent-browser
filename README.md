@@ -100,32 +100,26 @@ AgentBrowser gives autonomous AI agents fine-grained, programmatic control over 
 
 ## Requirements
 
-- .NET 10 SDK (10.0.301 or later)
+- .NET 10 SDK (10.0.301 or later); the published binary needs the .NET 10 ASP.NET Core runtime
 - Chromium, downloaded automatically on first use by PuppeteerSharp
-- Windows is the verified platform
+- Windows is locally verified; the Linux Docker image is smoke-tested; macOS is untested
 - Sufficient disk space and system dependencies for Chromium
 
-## Quick start
+## Quick start (60 seconds)
 
-Clone and build:
+Clone, build and start the API — no configuration required:
 
 ```bash
 git clone https://github.com/Ash96534/agent-browser.git
 cd agent-browser
 
-dotnet restore AgentBrowser.sln
 dotnet build AgentBrowser.sln --nologo -warnaserror
-```
-
-Run the API server:
-
-```bash
 dotnet run --project src/AgentBrowser.Api
 ```
 
-The API listens on `http://127.0.0.1:5000` by default.
+The API listens on `http://localhost:5000` by default (change it with `ASPNETCORE_URLS`).
 
-Health check:
+Health check, in a second terminal:
 
 ```bash
 curl http://localhost:5000/health
@@ -159,6 +153,28 @@ dotnet run --project src/AgentBrowser.MCP
 
 MCP communicates over stdio. Logs go to stderr; stdout contains only JSON-RPC protocol frames.
 
+### MCP client configuration
+
+Add the server to your client's `mcpServers` block (use an absolute project path):
+
+```json
+{
+  "mcpServers": {
+    "agentbrowser": {
+      "command": "dotnet",
+      "args": ["run", "--project", "C:/path/to/agent-browser/src/AgentBrowser.MCP"]
+    }
+  }
+}
+```
+
+Where the block goes:
+
+- **Claude Desktop** — `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+- **Claude Code / OpenCode** — `.mcp.json` at the project root, or `~/.config/opencode/mcp.json`
+
+Restart the client, then ask it to call `browse_create_session`, `browse_navigate` and `browse_get_content`. The server keeps one Chromium process per session; call `browse_close_session` (or `browse_close_all_sessions`) when done.
+
 ## Configuration
 
 All configuration is via environment variables. None are required for local development.
@@ -175,6 +191,7 @@ All configuration is via environment variables. None are required for local deve
 | `AGENTBROWSER_SQLITE_PATH` | Override the SQLite operation database path. | `<output dir>/agentbrowser-operations.db` |
 | `AGENTBROWSER_BROWSER_CACHE` | Override the Chromium cache path. | `<output dir>/.agentbrowser-cache` |
 | `AGENTBROWSER_IDLE_TIMEOUT_SECONDS` | Close sessions unused for this many seconds (`0` disables the idle reaper). | `900` |
+| `ASPNETCORE_URLS` | Address the API listens on (standard ASP.NET Core setting). `dotnet run` uses the launch profile's `http://localhost:5000`. | `http://localhost:5000` |
 
 Read [SECURITY.md](SECURITY.md) for the full threat model.
 
@@ -197,7 +214,7 @@ Read [SECURITY.md](SECURITY.md) for the full threat model.
 | `GET` | `/session/{sessionId}/html?maxChars=...&offset=...` | Get rendered HTML |
 | `GET` | `/session/{sessionId}/content?format=text\|html\|markdown&maxChars=...&offset=...` | Get page content |
 
-`maxChars` caps how many characters are returned and `offset` skips from the start; both are optional. Responses include `totalChars` (length before slicing) and `truncated` (`true` while more characters follow).
+Responses contain the payload in `content` with `format`, `totalChars` (length before slicing) and `truncated` (`true` while more characters follow). `maxChars` caps how many characters are returned and `offset` skips from the start; both are optional.
 
 ### DOM and JavaScript
 
@@ -325,6 +342,28 @@ See:
 - [packaging/Dockerfile](packaging/Dockerfile) — container image
 - [packaging/agentbrowser.service](packaging/agentbrowser.service) — systemd unit
 - [packaging/publish.ps1](packaging/publish.ps1) — .NET publish script
+
+### Docker
+
+```bash
+docker build -f packaging/Dockerfile -t agentbrowser .
+docker run -d --name agentbrowser -p 8080:8080 agentbrowser
+curl http://localhost:8080/health
+```
+
+The container listens on port 8080. Chromium is downloaded on the first session (needs outbound network, ~60 s) into `/app/.agentbrowser-cache`; mount a volume there to keep it across restarts. Inside a container Chromium's sandbox usually cannot start, so create sessions with `--no-sandbox`:
+
+```bash
+curl -s -X POST http://localhost:8080/session \
+  -H "Content-Type: application/json" \
+  -d '{"headless":true,"args":["--no-sandbox"]}'
+```
+
+### systemd
+
+1. Run `powershell -File packaging/publish.ps1` (or `pwsh -File ...`) to produce `out/AgentBrowser.Api` for `linux-x64`.
+2. Copy that folder to `/opt/agentbrowser` and install the .NET 10 ASP.NET Core runtime on the host.
+3. Create an `agentbrowser` user, edit `AGENTBROWSER_API_KEY` in `packaging/agentbrowser.service`, copy the unit to `/etc/systemd/system/`, then `systemctl enable --now agentbrowser`.
 
 A PowerShell helper is included at [scripts/agentbrowser.ps1](scripts/agentbrowser.ps1):
 

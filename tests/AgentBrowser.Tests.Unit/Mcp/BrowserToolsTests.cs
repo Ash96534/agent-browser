@@ -107,12 +107,12 @@ public class BrowserToolsTests
     {
         var navigation = new Mock<INavigationService>();
         navigation.Setup(n => n.GetContentAsync("session-1", ContentFormat.Text, 50, 10, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new HtmlResponse { Html = "slice", Format = "text", TotalChars = 100, Truncated = true });
+            .ReturnsAsync(new HtmlResponse { Content = "slice", Format = "text", TotalChars = 100, Truncated = true });
         using var provider = BuildProvider(services => services.AddSingleton(navigation.Object));
 
         var result = await BrowserTools.GetContent(provider, "session-1", "text", maxChars: 50, offset: 10);
 
-        Assert.Equal("slice", result.Html);
+        Assert.Equal("slice", result.Content);
         Assert.True(result.Truncated);
     }
 
